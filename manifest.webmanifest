@@ -1,0 +1,18 @@
+{
+  "name": "GuideCam · 取景攻略",
+  "short_name": "GuideCam",
+  "description": "打开相机就是攻略：导入手工制作的 .guide 包，走到现场，对齐参照图或二维码，屏幕上直接出现箭头、文字、笔迹和照片。离线、无账号、无服务器。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0b0a",
+  "theme_color": "#0c0b0a",
+  "orientation": "portrait",
+  "lang": "zh-CN",
+  "categories": ["photo", "travel", "navigation"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
