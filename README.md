@@ -1,5 +1,7 @@
 # GuideCam · 取景攻略
 
+[在线使用](https://actrox.github.io/GuideCam/) · [下载 Android APK](https://github.com/actrox/GuideCam/releases/latest) · [设计与开发说明](./GuideCam-设计文档.md)
+
 > 打开相机就是攻略。
 >
 > 导入一个 `.guide` 包，走到现场，扫二维码或手动对齐参照图；作者留下的箭头、文字、笔迹和照片贴纸就会直接叠在相机取景画面上。拍一张“合影”，走人。
@@ -288,3 +290,4 @@ tests/
 ## 许可
 
 MIT License。详见 [`LICENSE`](LICENSE)。
+
