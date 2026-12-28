@@ -1,6 +1,6 @@
 {
   "name": "guidecam",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "打开相机就是攻略：离线相机攻略 PWA，无账号、无服务器、无 AI。",
   "type": "module",

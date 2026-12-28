@@ -135,17 +135,17 @@ export function detectionToBox(
  * Draw the same cover-cropped view that the user sees into a small canvas, then decode it.
  * This keeps QR coordinates consistent with overlay coordinates in both portrait and landscape.
  */
-export function scanVideoForQr(
+export function captureFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
   viewWidth: number,
   viewHeight: number,
   mirror = false,
-): QrDetection | null {
+  scanW = 640,
+): ImageData | null {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || !viewWidth || !viewHeight) return null;
-  const scanW = 640;
   const scanH = Math.max(1, Math.round((scanW * viewHeight) / viewWidth));
   if (canvas.width !== scanW || canvas.height !== scanH) {
     canvas.width = scanW;
@@ -176,7 +176,13 @@ export function scanVideoForQr(
   } else {
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, scanW, scanH);
   }
-  const image = ctx.getImageData(0, 0, scanW, scanH);
+  return ctx.getImageData(0, 0, scanW, scanH);
+}
+
+export function scanVideoForQr(video: HTMLVideoElement, canvas: HTMLCanvasElement,
+  width: number, height: number, mirror = false): QrDetection | null {
+  const image = captureFrame(video, canvas, width, height, mirror);
+  if (!image) return null;
   const detection = decodeQrFromImageData(image);
   if (detection) {
     // Map detection coordinates into scan-canvas coordinates (drawImage already did).

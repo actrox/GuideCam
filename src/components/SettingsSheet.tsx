@@ -183,8 +183,9 @@ export function SettingsSheet({ settings, onChange, onCleared, onClose }: Props)
           </button>
         </section>
 
-        <p className="settings-version">GuideCam 0.1.0 · 本地优先的相机攻略</p>
+        <p className="settings-version">GuideCam 0.2.0 · 本地优先的相机攻略</p>
       </div>
     </Sheet>
   );
 }
+

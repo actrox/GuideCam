@@ -25,10 +25,12 @@ import {
 } from "../lib/camera";
 import { formatDistance, nearbyPois, sortPoisByDistance, type LatLng } from "../lib/geo";
 import {
+  captureFrame,
   detectionToBox,
   matchQr,
   scanVideoForQr,
 } from "../lib/qr";
+import { findOffset, smoothAngle } from "../lib/tracking";
 import { compositeCapture } from "../lib/capture";
 import { useGuideMedia } from "../lib/useGuideMedia";
 import { saveActiveGuide, type Settings } from "../lib/settings";
@@ -99,6 +101,11 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
   const manualTransformRef = useRef<AlignTransform | null>(null);
   const [manualOpacity, setManualOpacity] = useState(0.56);
   const [qrStatus, setQrStatus] = useState<"idle" | "scanning" | "found" | "lost">("idle");
+  const [follow, setFollow] = useState(false);
+  const [lost, setLost] = useState(false);
+  const trackingLost = aligned?.method === "manual"
+    ? follow && lost
+    : settings.liveQr && qrStatus === "lost";
   const [showPois, setShowPois] = useState(false);
   const [showPhotos, setShowPhotos] = useState(false);
   const [cameraState, setCameraState] = useState<"idle" | "starting" | "active" | "error">("idle");
@@ -279,7 +286,7 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
           manualOpacity,
         );
       }
-    } else if (aligned && !hideOverlay) {
+    } else if (aligned && !hideOverlay && !trackingLost) {
       const anchor = guide.anchors.anchors.find((a) => a.id === aligned.anchorId);
       if (anchor) {
         const annotations = guide.scene.annotations.filter(
@@ -303,6 +310,7 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
     manualTransform,
     manualOpacity,
     hideOverlay,
+    trackingLost,
     view,
     media.images,
     guide,
@@ -315,6 +323,34 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
   useEffect(() => {
     alignedRef.current = aligned;
   }, [aligned]);
+  // 只在用户显式启动时取基准帧。匹配失败后保留该帧，回到原视角自动恢复。
+  useEffect(() => {
+    setLost(false);
+    if (!follow || aligned?.method !== "manual" || alignMode || cameraState !== "active") return;
+    const base = alignedRef.current;
+    if (!base) return;
+    const canvas = document.createElement("canvas");
+    let reference: ImageData | null = null;
+    const timer = window.setInterval(() => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || document.hidden) return;
+      const width = Math.max(32, Math.round(112 * Math.min(1, view.width / view.height)));
+      const frame = captureFrame(video, canvas, view.width, view.height,
+        facing === "user" && settings.mirrorSelfie, width);
+      if (!frame) return;
+      reference ??= frame;
+      const offset = findOffset(reference, frame);
+      setLost(!offset);
+      if (!offset) return;
+      setAligned(prev => prev?.at !== base.at ? prev : {
+        ...base, transform: { ...base.transform,
+          cx: base.transform.cx + offset.x, cy: base.transform.cy + offset.y },
+      });
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [follow, aligned?.method, aligned?.at, alignMode, cameraState, facing,
+      settings.mirrorSelfie, view.width, view.height]);
+
   const lastFoundRef = useRef(0);
   const lastRejectRef = useRef<{ payload: string; at: number }>({ payload: "", at: 0 });
 
@@ -384,7 +420,9 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
                 Math.abs(previous.rotation - transform.rotation) > 0.6;
               if (changed) {
                 setAligned((current) =>
-                  current ? { ...current, transform, at: Date.now() } : current,
+                  current ? { ...current, transform: {
+                    ...transform, rotation: smoothAngle(previous.rotation, transform.rotation),
+                  }, at: Date.now() } : current,
                 );
               }
             }
@@ -398,7 +436,9 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
               toast(match.message, "warning");
             }
           }
-        } else if (liveTracking && Date.now() - lastFoundRef.current > 2500) {
+        }
+        // 画面出现其他二维码时，同样要判定原锚点是否已丢失。
+        if (liveTracking && Date.now() - lastFoundRef.current > 1100) {
           setQrStatus((current) => (current === "lost" ? current : "lost"));
         }
       }
@@ -632,13 +672,17 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
       toast("相机画面还没有准备好，稍等一下再拍。", "warning");
       return;
     }
+    if (trackingLost && !hideOverlay) {
+      toast("跟踪已中断，请重新对齐或隐藏叠加再拍照。", "warning");
+      return;
+    }
     setCapturing(true);
     try {
       const anchor = aligned
         ? guide.anchors.anchors.find((a) => a.id === aligned.anchorId)
         : undefined;
       const annotations =
-        aligned && anchor && !hideOverlay
+        aligned && anchor && !hideOverlay && !trackingLost
           ? guide.scene.annotations.filter((ann) => ann.anchorId === aligned.anchorId)
           : [];
       const blob = await compositeCapture({
@@ -646,7 +690,7 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
         view,
         annotations,
         anchors: guide.anchors.anchors,
-        transform: aligned && !hideOverlay ? aligned.transform : null,
+        transform: aligned && !hideOverlay && !trackingLost ? aligned.transform : null,
         images: media.images,
         opacity: settings.overlayOpacity,
         mirror: facing === "user" && settings.mirrorSelfie,
@@ -757,18 +801,24 @@ export function CameraView({ guide, settings, onExit, onEdit, onSettings }: Prop
                   {gpsLabel}
                 </button>
               )}
+              {aligned?.method === "manual" && !alignMode && (
+                <button type="button" className="status-chip" style={{ pointerEvents: "auto" }}
+                  aria-pressed={follow} onClick={() => setFollow(!follow)}>
+                  {follow ? "停止跟踪" : "平移跟踪 · 试用"}
+                </button>
+              )}
               {aligned ? (
                 <span className={`status-chip aligned-chip ${hideOverlay ? "muted" : "ok"}`} data-testid="aligned-chip">
-                  <Icon name="check" size={14} />
+                  <Icon name={trackingLost ? "eyeOff" : "check"} size={14} />
                   {hideOverlay
                     ? "叠加已隐藏"
                     : aligned.method === "qr"
                       ? qrLive && qrStatus === "lost"
-                        ? "二维码已离开画面"
+                        ? "跟踪中断 · 请重新对准二维码"
                         : qrLive
                           ? "二维码跟踪中"
                           : "二维码已对齐"
-                      : "参照图已对齐"}
+                      : follow ? lost ? "跟踪中断 · 请回到原视角" : "平移跟踪中" : "参照图已对齐"}
                 </span>
               ) : (
                 <span className="status-chip unaligned-chip" data-testid="unaligned-chip">

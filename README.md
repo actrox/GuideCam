@@ -2,6 +2,16 @@
 
 [在线使用](https://actrox.github.io/GuideCam/) · [下载 Android APK](https://github.com/actrox/GuideCam/releases/latest) · [设计与开发说明](./GuideCam-设计文档.md)
 
+## 0.2.0 更新
+
+手动对齐后可开启平移跟踪试用。固定参考帧只保留在内存中，适合小幅平移。画面缺乏纹理、旋转或偏移过大时请重新对齐。二维码跟踪增加了角度平滑，丢失目标会暂停叠加并阻止误拍，重新对准后恢复。
+
+[下载 GuideCam-0.2.0.apk](https://github.com/actrox/GuideCam/releases/download/v0.2.0/GuideCam-0.2.0.apk) · [历史版本](https://github.com/actrox/GuideCam/releases)
+
+本次 APK 使用上一版的原生容器、当前网页构建产物和原发布证书。安装前可在 Release 核对 SHA-256。仓库不包含签名材料。自行构建时可用环境变量 `TOK_SIGNING_PROPERTIES` 指向源码目录之外的签名配置，密钥库路径相对于配置文件。
+
+
+
 > 打开相机就是攻略。
 >
 > 导入一个 `.guide` 包，走到现场，扫二维码或手动对齐参照图；作者留下的箭头、文字、笔迹和照片贴纸就会直接叠在相机取景画面上。拍一张“合影”，走人。
@@ -208,7 +218,7 @@ npm run screenshots
 
 ## Android APK
 
-已提供签名 release 包：[GuideCam-0.1.0.apk](../GuideCam-0.1.0.apk)（由本目录的 Android 工程构建）。
+已提供签名 release 包：[GuideCam-0.2.0.apk](https://github.com/actrox/GuideCam/releases/download/v0.2.0/GuideCam-0.2.0.apk)。
 
 ```bash
 npm run android:sync       # build + cap sync
